@@ -51,7 +51,7 @@ $open = (int)$game['registration_open'] === 1 && $game['effective_status'] !== '
         </div>
         <div class="qr" id="qrcode" aria-label="QR-code naar de aanmeldpagina" role="img"></div>
     </main>
-    <script src="<?= QRCODE_SRC ?>"></script>
+    <?= qrcodeScript() ?>
     <script>
         const size = Math.min(window.innerHeight * 0.6, window.innerWidth * 0.4, 560);
         new QRCode(document.getElementById('qrcode'), {

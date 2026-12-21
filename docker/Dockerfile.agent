@@ -73,8 +73,11 @@ WORKDIR /app
 # The only dependency (agentic-service/README.md and the application's own
 # Dockerfile.agent name it, there is no requirements.txt). Pinned rather than
 # floating for the usual reason: what an image
-# contains should not depend on the day it was built.
-RUN pip install --no-cache-dir requests==2.32.4
+# contains should not depend on the day it was built. setuptools first: the
+# base image ships one the night's scan reports (CVE-2025-47273), and nothing
+# pins it, so the newest is the right one.
+RUN pip install --no-cache-dir --upgrade setuptools \
+ && pip install --no-cache-dir requests==2.34.2
 
 # The agent: main.py and the agentic/ package, which carries its prompts in
 # agentic/prompts/*.md. The ONLY things taken from the application: no PHP, no

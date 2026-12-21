@@ -275,7 +275,7 @@ $needsQr = $game && ($data['registration_open'] || $status === 'draft');
 <?php endif; ?>
 
 <?php if ($needsQr): ?>
-    <script src="<?= QRCODE_SRC ?>"></script>
+    <?= qrcodeScript() ?>
     <script>
         (function () {
             const el = document.getElementById('qrcode');

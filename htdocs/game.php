@@ -544,7 +544,7 @@ include 'admin_header.php';
         <div class="modal-footer"><button type="button" class="btn btn-primary" data-close>Sluiten</button></div>
     </dialog>
 
-    <script src="<?= QRCODE_SRC ?>"></script>
+    <?= qrcodeScript() ?>
     <script>
         new QRCode(document.getElementById('qrcode'), {
             text: <?= json_encode($joinUrl) ?>,

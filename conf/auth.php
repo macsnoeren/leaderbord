@@ -355,7 +355,9 @@ function requireTeacher(PDO $db): array {
     $_SESSION['teacher_username'] = $user['username'];
     $_SESSION['teacher_display_name'] = $user['display_name'] ?: $user['username'];
 
-    $page = basename($_SERVER['PHP_SELF'] ?? '');
+    // SCRIPT_NAME en niet PHP_SELF: onder Apache met mod_php bevat PHP_SELF ook de PATH_INFO, zodat
+    // /teacher.php/password.php als 'password.php' zou gelden en deze blokkades te omzeilen waren
+    $page = basename($_SERVER['SCRIPT_NAME'] ?? '');
     if ((int)$user['force_password_change'] === 1) {
         if ($page !== 'password.php') {
             denyRequest('password.php', 403);

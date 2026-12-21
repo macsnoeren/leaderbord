@@ -18,17 +18,40 @@
  * Alleen pure functies: tests laden dit bestand via auth.php.
  */
 
-// marked op een vaste versie: een nieuwe major-versie kan de rendering ongemerkt breken
+// Scripts van een CDN, elk op een vaste versie (een nieuwe major-versie kan de rendering ongemerkt breken)
+// en met Subresource Integrity: de browser weigert het bestand als het niet precies dit is. Zonder die hash
+// zou een gekaapt CDN of pakket JavaScript in elke beheerpagina kunnen zetten, met alle rechten van de
+// ingelogde beheerder. Bij een versiewijziging hoort dus een nieuwe hash:
+//   curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A
+// Laad ze altijd via de *Script()-functies hieronder, nooit met een losse <script src>.
 const MARKED_SRC = 'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js';
+const MARKED_SRI = 'sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi';
 const QRCODE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+const QRCODE_SRI = 'sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU';
 const CONFETTI_SRC = 'https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js';
+const CONFETTI_SRI = 'sha384-HAH79XdRvHr6axVGh4xQWVCp14kcd32bNk4Xu0sHDHtFQ42n6BAM8ykvB47dGz6D';
 
 // Merkkleuren voor plekken waar geen CSS-variabelen werken (mail, theme-color)
 const BRAND_COLOR = '#5B4BDB';
 const OPS_BG_COLOR = '#0B1020';
 
+/**
+ * <script>-tag met integrity en crossorigin (zonder crossorigin controleert de browser de hash niet).
+ */
+function externalScript(string $src, string $sri): string {
+    return '<script src="' . $src . '" integrity="' . $sri . '" crossorigin="anonymous"></script>';
+}
+
 function markedScript(): string {
-    return '<script src="' . MARKED_SRC . '"></script>';
+    return externalScript(MARKED_SRC, MARKED_SRI);
+}
+
+function qrcodeScript(): string {
+    return externalScript(QRCODE_SRC, QRCODE_SRI);
+}
+
+function confettiScript(): string {
+    return externalScript(CONFETTI_SRC, CONFETTI_SRI);
 }
 
 /**

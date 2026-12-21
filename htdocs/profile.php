@@ -286,7 +286,7 @@ include 'admin_header.php';
                             <a href="profile.php" class="btn btn-secondary">Annuleren</a>
                         </div>
                     </form>
-                    <script src="<?= QRCODE_SRC ?>"></script>
+                    <?= qrcodeScript() ?>
                     <script>
                         // De QR-code wordt in de browser getekend: het secret gaat niet naar een externe dienst
                         new QRCode(document.getElementById('qrcode'), {

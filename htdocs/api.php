@@ -1,7 +1,8 @@
 <?php
 /**
- * API voor de AI-agent (agentic-service/main.py). Authenticatie met de header X-API-Token of ?token=,
- * gecontroleerd tegen api_keys. De logica staat in conf/ai.php; het protocol staat in CLAUDE.md.
+ * API voor de AI-agent (agentic-service/main.py). Authenticatie met de header X-API-Token, gecontroleerd
+ * tegen api_keys. Alleen de header: een sleutel in de URL (?token=) komt in de access-log van Apache terecht.
+ * De logica staat in conf/ai.php; het protocol staat in CLAUDE.md.
  */
 require_once '../conf/config.php';
 require_once '../conf/database.php';
@@ -24,9 +25,9 @@ function jsonInput(): array {
     return $input;
 }
 
-// Authenticatie check via Headers of Query Parameter
+// Authenticatie via de header X-API-Token (zie boven waarom niet via de URL)
 $headers = function_exists('getallheaders') ? array_change_key_case(getallheaders(), CASE_LOWER) : [];
-$receivedToken = $headers['x-api-token'] ?? $_GET['token'] ?? '';
+$receivedToken = $headers['x-api-token'] ?? '';
 
 if (empty($receivedToken) || !is_string($receivedToken)) {
     respond(401, ['error' => 'Unauthorized: Geen API token opgegeven.']);

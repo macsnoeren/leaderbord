@@ -427,7 +427,7 @@ lijst voor een meerderheidsstem; oneens = niet zeker):
 ```sh
 # Unit-tests (vanuit de repo-root)
 docker run --rm -v "$PWD":/app -w /app/agentic-service python:3.12-slim \
-  sh -c "pip install -q requests==2.32.3 && python -m unittest discover -s tests -v"
+  sh -c "pip install -q requests==2.34.2 && python -m unittest discover -s tests -v"
 
 # Evals tegen het echte model (vanuit agentic-service/); herhaal na elke promptwijziging
 python3 evals/run.py              # beoordelingspijplijn: per agent goed/fout + onterechte level-ups

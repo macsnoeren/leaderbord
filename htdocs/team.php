@@ -17,6 +17,12 @@ if (!$team) {
     die("Toegang geweigerd: Ongeldige token.");
 }
 
+// Grenzen aan de chat. Iedereen met een teamlink kan berichten sturen, en elk bericht gaat ook naar de
+// AI (betaalde cloudmodellen) en naar het scherm van de operator: zonder deze grenzen kon één team de
+// database, de operatorchat en de AI-wachtrij volpompen (nginx laat hier 32 MB per verzoek door).
+const TEAM_MESSAGE_MAX_LENGTH = 4000;   // tekens
+const TEAM_MESSAGES_PER_MINUTE = 10;    // per team; geteld in login_attempts (scope team_message)
+
 $game = getGame($db, (int)$team['game_id']);
 if (!$game) {
     die("Toegang geweigerd: Dit team hoort niet bij een spel.");
@@ -33,11 +39,20 @@ $chatOpen = in_array($status, ['running', 'paused'], true) && $level >= 1 && $le
 // Handle bericht versturen; de server weigert berichten bij een concept- of afgelopen spel
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_message') {
     $msg = trim($_POST['message'] ?? '');
+    $melding = null;
     if ($chatOpen && $msg !== '') {
-        $stmt = $db->prepare("INSERT INTO team_messages (team_id, assignment_number, sender, message) VALUES (?, ?, 'team', ?)");
-        $stmt->execute([$team['id'], $level, $msg]);
+        $length = function_exists('mb_strlen') ? mb_strlen($msg, 'UTF-8') : strlen($msg);
+        if ($length > TEAM_MESSAGE_MAX_LENGTH) {
+            $melding = 'te_lang';
+        } elseif (isThrottled($db, 'team_message', (string)$team['id'], TEAM_MESSAGES_PER_MINUTE, 1)) {
+            $melding = 'te_snel';
+        } else {
+            recordAttempt($db, 'team_message', (string)$team['id']);
+            $stmt = $db->prepare("INSERT INTO team_messages (team_id, assignment_number, sender, message) VALUES (?, ?, 'team', ?)");
+            $stmt->execute([$team['id'], $level, $msg]);
+        }
     }
-    header("Location: team.php?token=" . urlencode($team['access_token']));
+    header("Location: team.php?token=" . urlencode($team['access_token']) . ($melding ? '&melding=' . $melding : ''));
     exit;
 }
 
@@ -127,7 +142,7 @@ $leaderboardUrl = 'index.php?game=' . urlencode((string)$game['join_code']);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Team <?= htmlspecialchars($team['team_name']) ?> - <?= htmlspecialchars($game['name']) ?></title>
     <?= themeMeta('ops') ?>
-    <script src="<?= CONFETTI_SRC ?>"></script>
+    <?= confettiScript() ?>
     <?= markedScript() ?>
     <?= themeStyles() ?>
     <style>
@@ -241,6 +256,18 @@ $leaderboardUrl = 'index.php?game=' . urlencode((string)$game['join_code']);
         <?= icon('pause') ?><span id="pause-text"><?= htmlspecialchars($game['status_message'] ?: 'Het spel is even gepauzeerd. Jullie kunnen gewoon doorwerken.') ?></span>
     </div>
 
+    <?php
+    // Waarom een bericht niet is verstuurd (zie de grenzen bovenaan); de tekst zelf blijft in het invoerveld staan
+    $meldingen = [
+        'te_lang' => 'Dat bericht is te lang: maximaal ' . TEAM_MESSAGE_MAX_LENGTH . ' tekens. Knip het op in een paar berichten.',
+        'te_snel' => 'Jullie sturen veel berichten kort achter elkaar. Wacht een minuut en probeer het dan opnieuw.',
+    ];
+    $melding = $meldingen[$_GET['melding'] ?? ''] ?? null;
+    ?>
+    <?php if ($melding): ?>
+        <div class="strip strip-warning" id="message-banner" role="alert"><?= icon('alert') ?><span><?= htmlspecialchars($melding) ?></span></div>
+    <?php endif; ?>
+
     <?php if (isset($_GET['welcome'])): $dashUrl = htmlspecialchars(teamDashboardUrl($team['access_token'])); ?>
         <div class="strip strip-success" id="welcome-banner" role="status">
             <?= icon('check-circle') ?><span>Jullie team is aangemeld! Bewaar deze link, daarmee komen jullie altijd terug op dit dashboard:</span>
@@ -315,7 +342,7 @@ $leaderboardUrl = 'index.php?game=' . urlencode((string)$game['join_code']);
                 <form method="POST" class="chat-form" id="chat-form">
                     <input type="hidden" name="action" value="send_message">
                     <label for="chat-message" class="sr-only">Bericht</label>
-                    <textarea name="message" id="chat-message" rows="3" placeholder="Typ hier jullie antwoord of vraag…" required></textarea>
+                    <textarea name="message" id="chat-message" rows="3" maxlength="<?= TEAM_MESSAGE_MAX_LENGTH ?>" placeholder="Typ hier jullie antwoord of vraag…" required></textarea>
                     <div class="chat-form-foot">
                         <p class="privacy-notice"><?= icon('lock') ?><span><?= htmlspecialchars(PRIVACY_NOTICE) ?></span></p>
                         <button type="submit" class="btn btn-primary" id="chat-send" title="Versturen (Ctrl+Enter)"><?= icon('send') ?>Versturen</button>

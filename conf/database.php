@@ -15,6 +15,11 @@ function getDB() {
         $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         return $db;
     } catch (PDOException $e) {
-        die("Database connection failed: " . $e->getMessage());
+        // De melding bevat het pad van de database: alleen in de serverlog, nooit op de pagina
+        error_log('[leaderboard] Database connection failed: ' . $e->getMessage());
+        if (PHP_SAPI !== 'cli') {
+            http_response_code(500);
+        }
+        exit('De database is niet bereikbaar. Probeer het later opnieuw.');
     }
 }

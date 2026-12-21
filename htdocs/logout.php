@@ -13,7 +13,11 @@
  If not, see https://www.gnu.org/licenses/.
 */
 session_start();
-session_destroy();
+require_once '../conf/config.php';
+require_once '../conf/database.php';
+require_once '../conf/auth.php';
+// endSession() wist ook het sessiecookie; session_destroy() alleen laat het staan
+endSession();
 header('Location: index.php');
 exit;
 ?>
