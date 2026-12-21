@@ -70,10 +70,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$identifier, $email, $identifier]);
         $teacher = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-        // Pogingen tellen per account (of per ingevoerde naam als die niet bestaat) en per IP
+        // Pogingen tellen per account (of per ingevoerde naam als die niet bestaat) en per IP; de limieten
+        // staan bij isLoginThrottled() in auth.php
         $attemptKey = $teacher ? 'user:' . $teacher['id'] : strtolower($identifier);
 
-        if (isThrottled($db, 'login', $attemptKey, 5, 15) || isIpThrottled($db, 'login', 20, 15)) {
+        if (isLoginThrottled($db, $attemptKey)) {
             $error = THROTTLE_ERROR;
         } else {
             // Ook zonder account een hash controleren, zodat de responstijd niets verraadt

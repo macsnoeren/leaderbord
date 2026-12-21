@@ -78,6 +78,36 @@ check('IP-limiet van 20 nog niet bereikt', !isIpThrottled($db, 'login', 20, 15))
 $db->exec("UPDATE login_attempts SET created_at = datetime('now', '-16 minutes')");
 check('na 16 minuten niet meer geblokkeerd', !isThrottled($db, 'login', 'user:1', 5, 15));
 
+echo "inlogblokkade per account en IP\n";
+$db->exec("DELETE FROM login_attempts");
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9'; // de aanvaller
+for ($i = 0; $i < LOGIN_FAILS_PER_ACCOUNT_IP; $i++) {
+    recordAttempt($db, 'login', 'user:1');
+}
+check('aanvaller na 5 fouten geblokkeerd', isLoginThrottled($db, 'user:1'));
+check('aanvaller voor een ander account niet geblokkeerd', !isLoginThrottled($db, 'user:2'));
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1'; // de operator zelf
+check('operator vanaf eigen adres niet geblokkeerd', !isLoginThrottled($db, 'user:1'));
+// Achtervang: vanaf veel adressen tegelijk blokkeert het account na LOGIN_FAILS_PER_ACCOUNT fouten voor iedereen
+for ($i = 0; $i < LOGIN_FAILS_PER_ACCOUNT - LOGIN_FAILS_PER_ACCOUNT_IP; $i++) {
+    $_SERVER['REMOTE_ADDR'] = '198.51.100.' . ($i % 250 + 1);
+    recordAttempt($db, 'login', 'user:1');
+}
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+check('na 50 fouten vanaf veel adressen ook voor de operator geblokkeerd', isLoginThrottled($db, 'user:1'));
+// IP-limiet: gebruikersnamen afgaan vanaf één adres
+$db->exec("DELETE FROM login_attempts");
+$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+for ($i = 0; $i < LOGIN_FAILS_PER_IP - 1; $i++) {
+    recordAttempt($db, 'login', 'naam' . $i);
+}
+check('59 fouten op verschillende namen: nog niet geblokkeerd', !isLoginThrottled($db, 'naam-nieuw'));
+recordAttempt($db, 'login', 'naam-laatste');
+check('60 fouten vanaf één adres: geblokkeerd', isLoginThrottled($db, 'naam-nieuw'));
+$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+check('ander adres niet geblokkeerd', !isLoginThrottled($db, 'naam-nieuw'));
+$db->exec("DELETE FROM login_attempts");
+
 echo "herstelcodes\n";
 $codes = generateRecoveryCodes($db, 1);
 check('10 codes van het formaat xxxxx-xxxxx', count($codes) === 10 && count(preg_grep('/^[a-z2-9]{5}-[a-z2-9]{5}$/', $codes)) === 10);

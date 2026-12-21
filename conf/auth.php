@@ -273,6 +273,34 @@ function isIpThrottled(PDO $db, string $scope, int $max, int $minutes): bool {
     return $stmt->fetchColumn() >= $max;
 }
 
+/**
+ * Pogingen voor deze identifier vanaf het huidige IP-adres.
+ */
+function isThrottledFromIp(PDO $db, string $scope, string $identifier, int $max, int $minutes): bool {
+    $stmt = $db->prepare("SELECT COUNT(*) FROM login_attempts WHERE scope = ? AND identifier = ? AND ip = ? AND created_at > datetime('now', ?)");
+    $stmt->execute([$scope, $identifier, clientIp(), "-$minutes minutes"]);
+    return $stmt->fetchColumn() >= $max;
+}
+
+// Inloggen. De blokkade na een paar foute wachtwoorden geldt per account ÉN IP-adres: wie alleen een
+// gebruikersnaam kent, kan een operator zo niet van buitenaf buitensluiten (die logt vanaf het eigen
+// adres gewoon in). Daarnaast een hoge achtervang per account tegen raden vanaf veel adressen tegelijk,
+// en een limiet per IP die een klas achter één NAT-adres niet raakt, maar het afgaan van gebruikersnamen
+// vanaf één adres wel. THROTTLE_ERROR noemt de 15 minuten; verander ze samen.
+const LOGIN_WINDOW_MINUTES = 15;
+const LOGIN_FAILS_PER_ACCOUNT_IP = 5;
+const LOGIN_FAILS_PER_ACCOUNT = 50;
+const LOGIN_FAILS_PER_IP = 60;
+
+/**
+ * Mag er nu een inlogpoging voor dit account (of deze onbekende naam) vanaf dit adres?
+ */
+function isLoginThrottled(PDO $db, string $attemptKey): bool {
+    return isThrottledFromIp($db, 'login', $attemptKey, LOGIN_FAILS_PER_ACCOUNT_IP, LOGIN_WINDOW_MINUTES)
+        || isThrottled($db, 'login', $attemptKey, LOGIN_FAILS_PER_ACCOUNT, LOGIN_WINDOW_MINUTES)
+        || isIpThrottled($db, 'login', LOGIN_FAILS_PER_IP, LOGIN_WINDOW_MINUTES);
+}
+
 function recordAttempt(PDO $db, string $scope, string $identifier): void {
     $db->exec("DELETE FROM login_attempts WHERE created_at < datetime('now', '-24 hours')");
     $db->prepare("INSERT INTO login_attempts (scope, identifier, ip, created_at) VALUES (?, ?, ?, datetime('now'))")
